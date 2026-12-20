@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 
 CODE_EXTS = {".py", ".java", ".cpp", ".cc", ".c", ".js", ".ts", ".kt", ".go", ".rs", ".swift", ".rb", ".php", ".cs"}
@@ -69,11 +70,20 @@ def main():
     req = urllib.request.Request(
         webhook,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        # Discord/Cloudflare rejects the default Python-urllib User-Agent (403).
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "17-algorithms-notify/1.0 (+https://github.com/whale5500d/17_algorithms)",
+        },
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=15) as resp:
-        print(f"Discord notification sent (HTTP {resp.status}).")
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            print(f"Discord notification sent (HTTP {resp.status}).")
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")[:500]
+        print(f"Discord webhook failed (HTTP {e.code}): {body}", file=sys.stderr)
+        return 1
     return 0
 
 
