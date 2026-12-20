@@ -6,4 +6,4 @@
 - `problems/` — 공개된 문제 모음. 구조(카테고리)별로 정리되어 있습니다.
 - 자동화: `.github/workflows/daily-algorithm.yml` (GitHub Actions, 매주 월요일 06:00 KST)
 - 대기열이 끝나면 백준·프로그래머스(BaekjoonHub), LeetCode(LeetHub) 풀이가 이 저장소로 자동 커밋됩니다.
-- 커밋이 생기면 Discord 채널로 알림이 전송됩니다.
+- 알고리즘 문제 커밋이 생길 때만 Discord 채널로 알림이 전송됩니다.
