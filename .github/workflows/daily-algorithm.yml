@@ -40,3 +40,13 @@ jobs:
           git add -A
           git commit -m "docs(algorithm): publish ${{ steps.publish.outputs.entry }} ($(date +%F))"
           git push
+
+      - name: Notify Discord
+        if: steps.publish.outputs.entry != ''
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ENTRY: ${{ steps.publish.outputs.entry }}
+        run: |
+          export HEAD_COMMIT_MESSAGE="docs(algorithm): publish $ENTRY"
+          export COMMIT_URL="${{ github.server_url }}/${{ github.repository }}/commit/$(git rev-parse HEAD)"
+          python3 scripts/notify_discord.py
