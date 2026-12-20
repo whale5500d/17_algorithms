@@ -18,7 +18,7 @@ EXCLUDE_PREFIXES = (".github/", "scripts/", "queue/")
 
 def changed_files():
     override = os.environ.get("CHANGED_FILES")
-    if override is not None:
+    if override:
         return [line.strip() for line in override.splitlines() if line.strip()]
     before = os.environ.get("BEFORE", "")
     after = os.environ.get("AFTER", "HEAD")
@@ -26,11 +26,13 @@ def changed_files():
         rng = f"{before}..{after}"
     else:
         rng = f"{after}~1..{after}"
+    # -z: NUL-separated raw paths. Without it git quotes non-ASCII
+    # (Korean) paths, which would hide problem files from the filter.
     out = subprocess.run(
-        ["git", "diff", "--name-only", rng],
+        ["git", "diff", "--name-only", "-z", rng],
         capture_output=True, text=True, check=True,
     )
-    return [line.strip() for line in out.stdout.splitlines() if line.strip()]
+    return [name for name in out.stdout.split("\0") if name]
 
 
 def is_problem_code(path):
