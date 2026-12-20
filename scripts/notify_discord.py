@@ -1,0 +1,79 @@
+#!/usr/bin/env python3
+"""Send a Discord message only when a push adds algorithm problem code.
+
+Problem code = source files outside automation/infra paths
+(.github/, scripts/, queue/). Docs, README, workflow and script
+changes therefore never notify. Covers the weekly queue publish
+(problems/...) as well as BaekjoonHub/LeetHub solution commits.
+"""
+import json
+import os
+import subprocess
+import sys
+import urllib.request
+
+CODE_EXTS = {".py", ".java", ".cpp", ".cc", ".c", ".js", ".ts", ".kt", ".go", ".rs", ".swift", ".rb", ".php", ".cs"}
+EXCLUDE_PREFIXES = (".github/", "scripts/", "queue/")
+
+
+def changed_files():
+    override = os.environ.get("CHANGED_FILES")
+    if override is not None:
+        return [line.strip() for line in override.splitlines() if line.strip()]
+    before = os.environ.get("BEFORE", "")
+    after = os.environ.get("AFTER", "HEAD")
+    if before and set(before) != {"0"}:
+        rng = f"{before}..{after}"
+    else:
+        rng = f"{after}~1..{after}"
+    out = subprocess.run(
+        ["git", "diff", "--name-only", rng],
+        capture_output=True, text=True, check=True,
+    )
+    return [line.strip() for line in out.stdout.splitlines() if line.strip()]
+
+
+def is_problem_code(path):
+    if path.startswith(EXCLUDE_PREFIXES):
+        return False
+    _, dot, ext = path.rpartition(".")
+    return bool(dot) and ("." + ext.lower()) in CODE_EXTS
+
+
+def main():
+    files = changed_files()
+    matched = [f for f in files if is_problem_code(f)]
+    if not matched:
+        print("No algorithm problem code in this push. Skipping Discord notification.")
+        return 0
+
+    commit_message = os.environ.get("HEAD_COMMIT_MESSAGE", "").splitlines()[0] if os.environ.get("HEAD_COMMIT_MESSAGE") else ""
+    commit_url = os.environ.get("COMMIT_URL", "")
+    content = "🧩 알고리즘 문제가 올라왔어요"
+    if commit_message:
+        content += f": {commit_message}"
+    if commit_url:
+        content += f"\n{commit_url}"
+    payload = {"content": content}
+
+    if os.environ.get("DRY_RUN") == "1":
+        print(json.dumps(payload, ensure_ascii=False))
+        return 0
+
+    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "")
+    if not webhook:
+        print("DISCORD_WEBHOOK_URL secret is not set.", file=sys.stderr)
+        return 1
+    req = urllib.request.Request(
+        webhook,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        print(f"Discord notification sent (HTTP {resp.status}).")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
