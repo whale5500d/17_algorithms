@@ -1,0 +1,42 @@
+name: Daily algorithm publish
+
+on:
+  schedule:
+    # 21:00 UTC = 06:00 KST (next day)
+    - cron: "0 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-algorithm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish next queued problem
+        id: publish
+        run: |
+          entry="$(python3 scripts/publish_next.py)"
+          echo "entry=$entry" >> "$GITHUB_OUTPUT"
+          if [ -z "$entry" ]; then
+            echo "Queue is empty. Nothing to publish."
+          else
+            echo "Published: $entry"
+          fi
+
+      - name: Commit and push
+        if: steps.publish.outputs.entry != ''
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "docs(algorithm): publish ${{ steps.publish.outputs.entry }} ($(date +%F))"
+          git push
