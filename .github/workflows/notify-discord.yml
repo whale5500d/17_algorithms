@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      changed_files:
+        description: "Manual test only: pretend these files changed (one per line)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -23,4 +28,5 @@ jobs:
           AFTER: ${{ github.sha }}
           HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           COMMIT_URL: ${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+          CHANGED_FILES: ${{ inputs.changed_files }}
         run: python3 scripts/notify_discord.py
