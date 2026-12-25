@@ -2,9 +2,11 @@ name: Sync algorithm queue from fundamentals
 
 on:
   schedule:
-    # Hourly: pick up new personally organized problems from
-    # fundamentals and register them in queue/manifest.txt.
-    - cron: "17 * * * *"
+    # Twice a day (09:17 and 21:17 KST): pick up new personally
+    # organized problems from fundamentals and register them in
+    # queue/manifest.txt. All new problems since the last sync are
+    # registered at once, however many there are.
+    - cron: "17 0,12 * * *"
   workflow_dispatch:
 
 permissions:
