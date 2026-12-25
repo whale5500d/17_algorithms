@@ -1,0 +1,66 @@
+name: Sync algorithm queue from fundamentals
+
+on:
+  schedule:
+    # Hourly: pick up new personally organized problems from
+    # fundamentals and register them in queue/manifest.txt.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: 17-algorithms-queue
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Clone fundamentals (problem source)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse \
+            https://github.com/whale5500d/fundamentals.git .fundamentals
+          git -C .fundamentals sparse-checkout set \
+            "06_Programing_Language/03_Algorithms/03_알고리즘"
+
+      - name: Sync queue manifest from fundamentals
+        id: sync
+        run: |
+          new_entries="$(python3 scripts/sync_queue.py)"
+          {
+            echo "new_entries<<EOF"
+            echo "$new_entries"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          if [ -n "$new_entries" ]; then
+            echo "Newly queued:"
+            echo "$new_entries"
+          else
+            echo "No new problems."
+          fi
+
+      - name: Commit and push if the queue changed
+        env:
+          NEW_ENTRIES: ${{ steps.sync.outputs.new_entries }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add queue
+          if git diff --cached --quiet; then
+            echo "Queue unchanged. Nothing to commit."
+            exit 0
+          fi
+          if [ -n "$NEW_ENTRIES" ]; then
+            git commit \
+              -m "chore(queue): queue new problem(s) from fundamentals ($(date +%F))" \
+              -m "$NEW_ENTRIES"
+          else
+            git commit -m "chore(queue): sync manifest from fundamentals ($(date +%F))"
+          fi
+          git push || (git pull --rebase && git push)
