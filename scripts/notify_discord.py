@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
-"""Send a Discord message only when a push adds algorithm problem code.
+"""Send Discord messages only when algorithm problem code is added.
 
-Problem code = source files outside automation/infra paths
-(.github/, scripts/, queue/). Docs, README, workflow and script
-changes therefore never notify. Covers the weekly queue publish
-(problems/...) as well as BaekjoonHub/LeetHub solution commits.
+Two modes:
+- ENTRIES set (weekly publish): one message per published problem.
+- Otherwise (push workflow): one message when the push adds problem
+  code, where problem code = source files outside automation/infra
+  paths (.github/, scripts/, queue/). Docs, README, workflow and
+  script changes therefore never notify. Covers BaekjoonHub/LeetHub
+  solution commits and manual problem commits.
 """
 import json
 import os
@@ -43,26 +46,11 @@ def is_problem_code(path):
     return bool(dot) and ("." + ext.lower()) in CODE_EXTS
 
 
-def main():
-    files = changed_files()
-    matched = [f for f in files if is_problem_code(f)]
-    if not matched:
-        print("No algorithm problem code in this push. Skipping Discord notification.")
-        return 0
-
-    commit_message = os.environ.get("HEAD_COMMIT_MESSAGE", "").splitlines()[0] if os.environ.get("HEAD_COMMIT_MESSAGE") else ""
-    commit_url = os.environ.get("COMMIT_URL", "")
-    content = "🧩 알고리즘 문제가 올라왔어요"
-    if commit_message:
-        content += f": {commit_message}"
-    if commit_url:
-        content += f"\n{commit_url}"
+def send(content):
     payload = {"content": content}
-
     if os.environ.get("DRY_RUN") == "1":
         print(json.dumps(payload, ensure_ascii=False))
         return 0
-
     webhook = os.environ.get("DISCORD_WEBHOOK_URL", "")
     if not webhook:
         print("DISCORD_WEBHOOK_URL secret is not set.", file=sys.stderr)
@@ -85,6 +73,38 @@ def main():
         print(f"Discord webhook failed (HTTP {e.code}): {body}", file=sys.stderr)
         return 1
     return 0
+
+
+def main():
+    commit_url = os.environ.get("COMMIT_URL", "")
+    entries = [
+        line.strip()
+        for line in os.environ.get("ENTRIES", "").splitlines()
+        if line.strip()
+    ]
+    if entries:
+        for entry in entries:
+            content = f"🧩 알고리즘 문제가 올라왔어요: {entry}"
+            if commit_url:
+                content += f"\n{commit_url}"
+            result = send(content)
+            if result != 0:
+                return result
+        return 0
+
+    files = changed_files()
+    matched = [f for f in files if is_problem_code(f)]
+    if not matched:
+        print("No algorithm problem code in this push. Skipping Discord notification.")
+        return 0
+
+    commit_message = os.environ.get("HEAD_COMMIT_MESSAGE", "").splitlines()[0] if os.environ.get("HEAD_COMMIT_MESSAGE") else ""
+    content = "🧩 알고리즘 문제가 올라왔어요"
+    if commit_message:
+        content += f": {commit_message}"
+    if commit_url:
+        content += f"\n{commit_url}"
+    return send(content)
 
 
 if __name__ == "__main__":
